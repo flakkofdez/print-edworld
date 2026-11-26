@@ -1,0 +1,160 @@
+/* ESTILOS PERSONALIZADOS & UTILIDADES PARA VILLA 5 CONTROL DE TRABAJOS */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+:root {
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+}
+
+html, body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+    max-width: 100vw;
+    width: 100%;
+}
+
+/* Scrollbar estilizada */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+/* Animaciones suaves para modales y dropdowns */
+.fade-in {
+    animation: fadeIn 0.18s ease-out forwards;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* Efecto para celdas fucsia (Pendiente x Facturar) como en el Excel */
+.cell-fuchsia-glow {
+    background-color: #d946ef !important;
+    color: #ffffff !important;
+    font-weight: 700;
+}
+
+/* Efecto para celdas amarillo (Caja chica / Pendiente pago) como en el Excel */
+.cell-yellow-glow {
+    background-color: #fde047 !important;
+    color: #713f12 !important;
+    font-weight: 700;
+}
+
+/* Estilo de fila según estado de producción similar a la hoja */
+tr.row-terminado {
+    background-color: rgba(34, 197, 94, 0.18);
+}
+tr.row-terminado:hover {
+    background-color: rgba(34, 197, 94, 0.28);
+}
+
+tr.row-cancelado {
+    background-color: rgba(239, 68, 68, 0.22);
+}
+tr.row-cancelado:hover {
+    background-color: rgba(239, 68, 68, 0.32);
+}
+
+tr.row-tercerizado {
+    background-color: rgba(6, 182, 212, 0.18);
+}
+tr.row-tercerizado:hover {
+    background-color: rgba(6, 182, 212, 0.28);
+}
+
+tr.row-diseno_metrado {
+    background-color: rgba(236, 72, 153, 0.18);
+}
+tr.row-diseno_metrado:hover {
+    background-color: rgba(236, 72, 153, 0.28);
+}
+
+tr.row-stand_by {
+    background-color: rgba(249, 115, 22, 0.20);
+}
+tr.row-stand_by:hover {
+    background-color: rgba(249, 115, 22, 0.30);
+}
+
+tr.row-en_produccion {
+    background-color: rgba(59, 130, 246, 0.12);
+}
+tr.row-en_produccion:hover {
+    background-color: rgba(59, 130, 246, 0.22);
+}
+
+tr.row-pendiente {
+    background-color: rgba(243, 244, 246, 0.6);
+}
+tr.row-pendiente:hover {
+    background-color: rgba(229, 231, 235, 0.8);
+}
+
+/* Kanban column styles */
+.kanban-col {
+    min-width: 290px;
+    max-width: 320px;
+}
+
+/* Drag over visual feedback */
+.kanban-drop-zone.drag-over {
+    background-color: #e0e7ff;
+    border: 2px dashed #4f46e5;
+}
+
+/* Mobile cards touch optimizations */
+.touch-card {
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.touch-card:active {
+    transform: scale(0.99);
+}
+
+/* Ocultar barra de scroll en contenedores horizontales en móvil */
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+/* Modo impresión */
+@media print {
+    header, nav, .no-print, button, #search-filter-bar {
+        display: none !important;
+    }
+    body {
+        background: white;
+        font-size: 10pt;
+    }
+    table {
+        width: 100% !important;
+        border-collapse: collapse;
+    }
+    th, td {
+        border: 1px solid #333 !important;
+        padding: 4px 6px !important;
+    }
+}

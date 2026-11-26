@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>PRINT-EDWORLD | Control de Producción y Despacho</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SheetJS (Excel import/export) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Supabase JS Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- ========================================================================= -->
+    <!-- BARRA SUPERIOR DE NAVEGACIÓN (RESPONSIVA PC Y MÓVIL) -->
+    <!-- ========================================================================= -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm w-full">
+        <div class="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-14 sm:h-16 gap-1.5 sm:gap-2">
+                
+                <!-- Logo & Título -->
+                <div class="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink">
+                    <div class="bg-blue-600 text-white p-1.5 sm:p-2 rounded-xl shadow-md flex items-center justify-center shrink-0">
+                        <i data-lucide="layers" class="w-4 h-4 sm:w-6 sm:h-6"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 sm:gap-2">
+                            <h1 class="text-sm sm:text-lg font-extrabold text-slate-900 tracking-tight leading-tight truncate">PRINT-EDWORLD</h1>
+                            <span id="badge-cloud-status" class="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer shrink-0" title="Haz clic para sincronizar o configurar nube">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                <span id="label-cloud-status">Modo Local</span>
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 hidden sm:block">Producción, Taller, Facturación y Despacho</p>
+                    </div>
+                </div>
+
+                <!-- Controles derechos: Usuario Activo + Botones de Acción -->
+                <div class="flex items-center gap-1 sm:gap-3 shrink-0">
+                    
+                    <!-- Estado de Autenticación / Login -->
+                    <div id="contenedor-auth" class="flex items-center gap-1 sm:gap-2">
+                        <!-- Botón cuando no ha iniciado sesión -->
+                        <button id="btn-abrir-login" class="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 rounded-lg text-xs font-bold transition shadow-2xs cursor-pointer" title="Iniciar sesión con ID y contraseña">
+                            <i data-lucide="lock" class="w-3.5 h-3.5 text-blue-600"></i>
+                            <span class="hidden sm:inline">Iniciar Sesión</span>
+                            <span class="sm:hidden">Ingresar</span>
+                        </button>
+                        
+                        <!-- Elementos cuando la sesión está activa -->
+                        <div id="usuario-sesion-activa" class="hidden flex items-center gap-1 sm:gap-1.5">
+                            <div class="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-xs font-bold text-slate-800">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                                <span id="label-usuario-activo" class="uppercase max-w-[70px] sm:max-w-none truncate">VANESA</span>
+                                <span id="label-usuario-rol" class="text-[10px] text-slate-400 font-semibold lowercase hidden sm:inline">(vendedor)</span>
+                            </div>
+                            <button id="btn-cerrar-sesion" class="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition cursor-pointer" title="Cerrar Sesión">
+                                <i data-lucide="log-out" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Botón Nuevo Pedido -->
+                    <button id="btn-nuevo-pedido" class="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-1.5 sm:py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-lg text-xs sm:text-sm font-semibold shadow-sm shadow-blue-500/30 transition shrink-0">
+                        <i data-lucide="plus-circle" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+                        <span class="hidden sm:inline">Nuevo Pedido</span>
+                        <span class="sm:hidden">Nuevo</span>
+                    </button>
+
+                    <!-- Menú de Acciones Secundarias para PC (sm+) -->
+                    <div class="hidden sm:flex items-center gap-1">
+                        <button id="btn-exportar-excel" class="p-2 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition" title="Descargar como Excel (.xlsx)">
+                            <i data-lucide="download" class="w-5 h-5"></i>
+                        </button>
+                        <button id="btn-importar-excel-trigger" class="p-2 text-slate-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition" title="Subir archivo Excel (.xlsx)">
+                            <i data-lucide="upload" class="w-5 h-5"></i>
+                        </button>
+                        <button id="btn-abrir-config" class="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition" title="Ajustes y Supabase">
+                            <i data-lucide="settings" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Botón Menú Móvil (...) para celulares -->
+                    <button id="btn-menu-movil" class="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg sm:hidden transition" title="Más opciones">
+                        <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                    </button>
+
+                    <input type="file" id="input-archivo-excel" accept=".xlsx, .xls, .csv" class="hidden">
+
+                </div>
+
+            </div>
+
+            <!-- Panel Desplegable Móvil de Acciones Secundarias (Excel / Ajustes) -->
+            <div id="panel-menu-movil" class="hidden sm:hidden border-t border-slate-100 py-2 px-1 bg-slate-50 flex items-center justify-around text-xs gap-1">
+                <button id="btn-movil-exportar-excel" class="flex items-center gap-1 px-2.5 py-1.5 font-semibold text-emerald-700 bg-emerald-50 rounded-lg border border-emerald-200">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>Excel</span>
+                </button>
+                <button id="btn-movil-importar-excel" class="flex items-center gap-1 px-2.5 py-1.5 font-semibold text-blue-700 bg-blue-50 rounded-lg border border-blue-200">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                    <span>Subir Excel</span>
+                </button>
+                <button id="btn-movil-abrir-config" class="flex items-center gap-1 px-2.5 py-1.5 font-semibold text-slate-700 bg-white rounded-lg border border-slate-200">
+                    <i data-lucide="settings" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <span>Ajustes</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================================================= -->
+    <!-- BARRA DE MÉTRICAS RÁPIDAS (KPIs) -->
+    <!-- ========================================================================= -->
+    <section class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 w-full">
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-3">
+            
+            <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Trabajos</p>
+                    <p id="kpi-total" class="text-xl font-bold text-slate-900">0</p>
+                </div>
+                <div class="p-2 bg-slate-100 rounded-lg text-slate-600">
+                    <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-3 rounded-xl border border-blue-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-semibold text-blue-600 uppercase tracking-wider">En Taller</p>
+                    <p id="kpi-produccion" class="text-xl font-bold text-blue-700">0</p>
+                </div>
+                <div class="p-2 bg-blue-50 rounded-lg text-blue-600">
+                    <i data-lucide="hammer" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-3 rounded-xl border border-fuchsia-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-semibold text-fuchsia-600 uppercase tracking-wider">Pend. Facturar</p>
+                    <p id="kpi-facturar" class="text-xl font-bold text-fuchsia-700">0</p>
+                </div>
+                <div class="p-2 bg-fuchsia-50 rounded-lg text-fuchsia-600">
+                    <i data-lucide="receipt" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-3 rounded-xl border border-amber-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-semibold text-amber-600 uppercase tracking-wider">Por Despachar</p>
+                    <p id="kpi-despacho" class="text-xl font-bold text-amber-700">0</p>
+                </div>
+                <div class="p-2 bg-amber-50 rounded-lg text-amber-600">
+                    <i data-lucide="truck" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+            <div class="col-span-2 sm:col-span-1 bg-white p-3 rounded-xl border border-green-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] font-semibold text-green-600 uppercase tracking-wider">Terminados</p>
+                    <p id="kpi-terminados" class="text-xl font-bold text-green-700">0</p>
+                </div>
+                <div class="p-2 bg-green-50 rounded-lg text-green-600">
+                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- BARRA DE BÚSQUEDA, FILTROS Y SELECTOR DE VISTAS -->
+    <!-- ========================================================================= -->
+    <section class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 w-full">
+        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            
+            <!-- Buscador Universal -->
+            <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="input-busqueda" placeholder="Buscar por cliente, servicio, factura, guía, dirección u observación..." class="w-full pl-9 pr-9 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition">
+                <button id="btn-limpiar-busqueda" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Filtros Rápidos -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 md:pb-0 w-full max-w-full">
+                
+                <!-- Filtro Vendedor -->
+                <select id="filtro-vendedor" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Todos los Vendedores</option>
+                </select>
+
+                <!-- Filtro Estado de Producción -->
+                <select id="filtro-estado" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Todos los Estados</option>
+                    <option value="terminado">Terminado (Verde)</option>
+                    <option value="en_produccion">En Producción (Azul)</option>
+                    <option value="diseno_metrado">Diseño / Metrado (Rosado)</option>
+                    <option value="tercerizado">Tercerizado (Celeste)</option>
+                    <option value="stand_by">Stand By (Naranja)</option>
+                    <option value="cancelado">Cancelado (Rojo)</option>
+                    <option value="pendiente">Pendiente</option>
+                </select>
+
+                <!-- Filtro Período / Fecha -->
+                <select id="filtro-facturacion" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-2 font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Todo</option>
+                    <option value="esta_semana">Lo de esta semana</option>
+                    <option value="este_dia">Lo de este día</option>
+                </select>
+
+                <!-- Selector de Vistas: Tabla / Tarjetas / Kanban -->
+                <div class="flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200">
+                    <button id="btn-vista-tabla" class="px-2.5 py-1 text-xs font-semibold rounded-md transition bg-white text-blue-700 shadow-xs flex items-center gap-1" title="Vista Tabla (Ideal PC)">
+                        <i data-lucide="table" class="w-3.5 h-3.5"></i>
+                        <span class="hidden lg:inline">Tabla</span>
+                    </button>
+                    <button id="btn-vista-tarjetas" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-600 hover:text-slate-900 flex items-center gap-1" title="Vista Tarjetas (Ideal Móvil)">
+                        <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+                        <span class="hidden lg:inline">Móvil</span>
+                    </button>
+                    <button id="btn-vista-kanban" class="px-2.5 py-1 text-xs font-semibold rounded-md transition text-slate-600 hover:text-slate-900 flex items-center gap-1" title="Vista Tablero Kanban">
+                        <i data-lucide="kanban" class="w-3.5 h-3.5"></i>
+                        <span class="hidden lg:inline">Tablero</span>
+                    </button>
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Leyenda de colores similar al Excel -->
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-2 text-[11px] text-slate-600 w-full max-w-full">
+            <span class="font-bold text-slate-400 uppercase tracking-wider text-[10px]">Leyenda:</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-green-100 text-green-800 border border-green-200"><span class="w-2 h-2 rounded-full bg-green-500"></span>Terminado</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200"><span class="w-2 h-2 rounded-full bg-blue-500"></span>En Taller</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-100 text-cyan-800 border border-cyan-200"><span class="w-2 h-2 rounded-full bg-cyan-500"></span>Tercerizado</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-pink-100 text-pink-800 border border-pink-200"><span class="w-2 h-2 rounded-full bg-pink-500"></span>Diseño/Metrado</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-orange-100 text-orange-800 border border-orange-200"><span class="w-2 h-2 rounded-full bg-orange-500"></span>Stand By</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-100 text-red-800 border border-red-200"><span class="w-2 h-2 rounded-full bg-red-500"></span>Cancelado</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-fuchsia-600 text-white font-bold"><span class="w-2 h-2 rounded-full bg-white"></span>Pendiente x Facturar</span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-yellow-300 text-yellow-950 font-bold"><span class="w-2 h-2 rounded-full bg-yellow-600"></span>Caja Chica</span>
+        </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- CONTENIDO PRINCIPAL: VISTAS (TABLA / TARJETAS / KANBAN) -->
+    <!-- ========================================================================= -->
+    <main class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pb-12 w-full flex-1">
+        
+        <!-- VISTA 1: TABLA INTERACTIVA (PC) -->
+        <div id="contenedor-vista-tabla" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs text-slate-700 whitespace-nowrap">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 font-bold select-none">
+                        <tr>
+                            <th scope="col" class="py-3 px-3">Fecha</th>
+                            <th scope="col" class="py-3 px-3">Vendedor</th>
+                            <th scope="col" class="py-3 px-4 min-w-[200px]">Cliente</th>
+                            <th scope="col" class="py-3 px-3 text-center">Factura</th>
+                            <th scope="col" class="py-3 px-3">N° Guía</th>
+                            <th scope="col" class="py-3 px-3">F. Entrega</th>
+                            <th scope="col" class="py-3 px-4 min-w-[280px]">Servicio / Detalle</th>
+                            <th scope="col" class="py-3 px-4 min-w-[180px]">Dirección</th>
+                            <th scope="col" class="py-3 px-3">Responsable</th>
+                            <th scope="col" class="py-3 px-3 text-center">Estado Producción</th>
+                            <th scope="col" class="py-3 px-3 min-w-[200px]">Despacho & Entrega</th>
+                            <th scope="col" class="py-3 px-3 min-w-[180px]">Observación</th>
+                            <th scope="col" class="py-3 px-2 text-center">Fotos</th>
+                            <th scope="col" class="py-3 px-3 text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-body" class="divide-y divide-slate-200/80">
+                        <!-- Las filas se renderizan dinámicamente con app.js -->
+                    </tbody>
+                </table>
+            </div>
+            <!-- Estado vacío si no hay resultados -->
+            <div id="tabla-vacia" class="hidden py-12 text-center text-slate-400">
+                <i data-lucide="inbox" class="w-12 h-12 mx-auto mb-2 stroke-1 text-slate-300"></i>
+                <p class="text-sm font-medium">No se encontraron trabajos con los filtros actuales</p>
+            </div>
+        </div>
+
+        <!-- VISTA 2: TARJETAS TÁCTILES (MÓVIL) -->
+        <div id="contenedor-vista-tarjetas" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <!-- Las tarjetas móviles se renderizan dinámicamente con app.js -->
+        </div>
+
+        <!-- VISTA 3: TABLERO KANBAN -->
+        <div id="contenedor-vista-kanban" class="hidden overflow-x-auto pb-4">
+            <div id="kanban-board" class="flex gap-4 items-start min-w-max">
+                <!-- Columnas Kanban generadas por app.js -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL: CREAR / EDITAR PEDIDO -->
+    <!-- ========================================================================= -->
+    <div id="modal-pedido" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden fade-in">
+            
+            <!-- Cabecera del Modal -->
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2.5">
+                    <div id="modal-icono-accion" class="p-2 bg-blue-100 text-blue-700 rounded-lg">
+                        <i data-lucide="clipboard-pen" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 id="modal-titulo" class="text-base font-bold text-slate-900">Nuevo Pedido de Trabajo</h3>
+                        <p class="text-xs text-slate-500">Completa los datos del trabajo a ingresar al taller</p>
+                    </div>
+                </div>
+                <button id="btn-cerrar-modal" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200/60 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Formulario con Scroll Interno -->
+            <form id="form-pedido" class="p-5 overflow-y-auto space-y-4 flex-1 text-xs sm:text-sm">
+                <input type="hidden" id="form-id">
+
+                <!-- Fila 1: Fecha, Vendedor y Cliente -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Fecha de Ingreso * <span class="text-[11px] font-normal text-slate-400">(DD/MM/AAAA)</span></label>
+                        <div class="relative">
+                            <input type="text" id="form-fecha-texto" placeholder="DD/MM/AAAA" maxlength="10" required class="w-full px-3 py-2 pr-9 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none font-medium bg-white">
+                            <input type="date" id="form-fecha" class="absolute right-1 top-1.5 w-7 h-7 opacity-0 cursor-pointer" tabindex="-1">
+                            <i data-lucide="calendar" class="w-4 h-4 text-slate-400 absolute right-2.5 top-2.5 pointer-events-none"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Vendedor *</label>
+                        <select id="form-vendedor" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none font-medium">
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Fecha Entrega Prometida <span class="text-[11px] font-normal text-slate-400">(DD/MM/AAAA)</span></label>
+                        <div class="relative">
+                            <input type="text" id="form-fecha-entrega-texto" placeholder="DD/MM/AAAA" maxlength="10" class="w-full px-3 py-2 pr-9 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none font-medium bg-white">
+                            <input type="date" id="form-fecha-entrega" class="absolute right-1 top-1.5 w-7 h-7 opacity-0 cursor-pointer" tabindex="-1">
+                            <i data-lucide="calendar" class="w-4 h-4 text-slate-400 absolute right-2.5 top-2.5 pointer-events-none"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cliente -->
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Cliente / Empresa / Proyecto *</label>
+                    <input type="text" id="form-cliente" required placeholder="Ej. ABRIL MONTECARLO / SAN JUAN JESUS MARIA" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none uppercase font-semibold">
+                </div>
+
+                <!-- Servicio y Descripción Detallada -->
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Descripción del Servicio / Materiales / Medidas *</label>
+                    <textarea id="form-servicio" required rows="3" placeholder="Ej. 56 señales de 20x30cm en base celtex fotoluminiscente / Vinil mate + MDF 4mm..." class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
+                </div>
+
+                <!-- Fila 3: Factura, Estado Facturación y N° Guía -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">N° Factura</label>
+                        <input type="text" id="form-factura" placeholder="Ej. F-6439" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none uppercase">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Estado de Pago / Facturación</label>
+                        <select id="form-facturacion-estado" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none font-bold">
+                            <option value="al_dia">Al día / Facturado</option>
+                            <option value="pendiente_facturar">Pendiente x Facturar (Fucsia)</option>
+                            <option value="caja_chica">Caja Chica / Pendiente de Pago (Amarillo)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">N° Guía de Remisión</label>
+                        <input type="text" id="form-guia" placeholder="Ej. G-3451 o anulada" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none uppercase">
+                    </div>
+                </div>
+
+                <!-- Fila 4: Dirección y Destino -->
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Dirección de Entrega / Obra</label>
+                    <div class="relative">
+                        <i data-lucide="map-pin" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="form-direccion" placeholder="Ej. Av. Andrés Aramburú 608 - Miraflores" class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Fila 5: Estado de Producción y Responsable de Taller -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Estado de Producción *</label>
+                        <select id="form-estado-produccion" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none font-semibold">
+                            <option value="en_produccion">EN PRODUCCIÓN / TALLER</option>
+                            <option value="terminado">TRABAJO TERMINADO (Verde)</option>
+                            <option value="diseno_metrado">DISEÑO PARA METRADO (Rosado)</option>
+                            <option value="tercerizado">TRABAJO TERCERIZADO (Celeste)</option>
+                            <option value="stand_by">STAND BY (Naranja)</option>
+                            <option value="cancelado">TRABAJO CANCELADO (Rojo)</option>
+                            <option value="pendiente">PENDIENTE / EN COLA</option>
+                        </select>
+                    </div>
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block font-semibold text-slate-700">Responsable(s) en Producción</label>
+                            <span class="text-[10px] text-slate-400">Toca para marcar</span>
+                        </div>
+                        <div id="contenedor-tecnicos-pills" class="flex flex-wrap gap-1.5 mb-1.5">
+                            <!-- Botones generados dinámicamente: CARLOS, GIANPIERE, JAVIER, YANET, ANGHELI -->
+                        </div>
+                        <input type="text" id="form-responsable" placeholder="Responsables seleccionados (ej. CARLOS / GIANPIERE)" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs uppercase font-bold text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Fila 6: Despacho y Entrega con texto libre -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Despachado por / Chofer</label>
+                        <input type="text" id="form-despacho-responsable" placeholder="Escribir nombre (ej. Jair, Chofer Alex, Agencia)..." class="w-full px-3 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none uppercase font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Entregado a / Recibido por</label>
+                        <input type="text" id="form-entrega-recibido" placeholder="Escribir quién recibió (ej. Ing. Marcos, Recepción)..." class="w-full px-3 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none uppercase font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Estado de Entrega</label>
+                        <select id="form-despacho-estado" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none font-bold">
+                            <option value="pendiente">Por Despachar</option>
+                            <option value="en_ruta">En Ruta / Chofer</option>
+                            <option value="entregado">ENTREGADO</option>
+                            <option value="entregado_incompleto">ENTREGADO INCOMPLETO</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Observaciones -->
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Observaciones Generales</label>
+                    <input type="text" id="form-observacion" placeholder="Detalles de entrega, pendientes, etc." class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                </div>
+
+                <!-- Adjuntar Fotos / Comprobantes -->
+                <div class="border-t border-slate-200 pt-3">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                        <label class="font-semibold text-slate-700 flex items-center gap-1.5 text-xs sm:text-sm">
+                            <i data-lucide="image" class="w-4 h-4 text-slate-500"></i>
+                            Fotos del Trabajo / Guía / Comprobantes
+                        </label>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <!-- Botón 1: Tomar Foto con Cámara directa -->
+                            <label for="input-subir-foto-camara" class="cursor-pointer inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg border border-blue-200 transition shadow-2xs">
+                                <i data-lucide="camera" class="w-3.5 h-3.5 text-blue-600"></i>
+                                <span>Tomar Foto</span>
+                            </label>
+                            <input type="file" id="input-subir-foto-camara" accept="image/*" capture="environment" class="hidden">
+
+                            <!-- Botón 2: Elegir de Galería / Archivos del celular -->
+                            <label for="input-subir-foto-galeria" class="cursor-pointer inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-300 transition shadow-2xs">
+                                <i data-lucide="folder-image" class="w-3.5 h-3.5 text-slate-600"></i>
+                                <span>Elegir de Galería</span>
+                            </label>
+                            <input type="file" id="input-subir-foto-galeria" accept="image/*" class="hidden">
+                        </div>
+                    </div>
+                    <div id="lista-fotos-preview" class="grid grid-cols-3 sm:grid-cols-4 gap-2 empty:hidden">
+                        <!-- Miniaturas de fotos -->
+                    </div>
+                </div>
+
+            </form>
+
+            <!-- Botones de Acción del Modal -->
+            <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+                <button type="button" id="btn-cancelar-modal" class="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-100 font-semibold transition">
+                    Cancelar
+                </button>
+                <button type="submit" form="form-pedido" id="btn-guardar-pedido" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white rounded-lg font-semibold shadow-sm transition flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="check" class="w-4 h-4"></i>
+                    <span>Guardar Pedido</span>
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL: AJUSTES Y CONFIGURACIÓN (PERSONAL + SUPABASE) -->
+    <!-- ========================================================================= -->
+    <div id="modal-config" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl max-h-[92vh] flex flex-col overflow-hidden fade-in">
+            
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="sliders" class="w-5 h-5 text-blue-600"></i>
+                    <h3 class="text-base font-bold text-slate-900">Configuración del Sistema</h3>
+                </div>
+                <button id="btn-cerrar-config" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200/60 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-6 flex-1 text-xs sm:text-sm">
+                
+                <!-- Sección 1: Sincronización Supabase Cloud -->
+                <div class="bg-blue-50/50 p-4 rounded-xl border border-blue-200 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-bold text-blue-900 flex items-center gap-1.5">
+                            <i data-lucide="cloud" class="w-4 h-4 text-blue-600"></i>
+                            Conexión Nube Supabase (PostgreSQL)
+                        </h4>
+                        <span id="badge-modal-supabase" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Desconectado</span>
+                    </div>
+                    <p class="text-xs text-slate-600">
+                        Ingresa tus credenciales de Supabase para activar la sincronización automática en tiempo real entre todos los celulares y computadoras del equipo.
+                    </p>
+                    <div class="space-y-2">
+                        <div>
+                            <label class="block font-semibold text-slate-700 text-xs mb-1">Project URL de Supabase</label>
+                            <input type="text" id="config-supabase-url" placeholder="https://tu-proyecto.supabase.co" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono">
+                        </div>
+                        <div>
+                            <label class="block font-semibold text-slate-700 text-xs mb-1">Anon / Public Key</label>
+                            <input type="password" id="config-supabase-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono">
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 pt-1">
+                        <button id="btn-guardar-supabase" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition">
+                            Probar y Guardar Conexión
+                        </button>
+                        <button id="btn-ver-sql" class="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-semibold transition">
+                            Ver Script SQL
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Sección 2: Gestión de Personal (Vendedores, Técnicos, Despacho) -->
+                <div class="space-y-3">
+                    <h4 class="font-bold text-slate-900 flex items-center gap-1.5">
+                        <i data-lucide="users" class="w-4 h-4 text-slate-600"></i>
+                        Listas de Personal
+                    </h4>
+                    
+                    <!-- Vendedores -->
+                    <div>
+                        <label class="block font-semibold text-slate-700 text-xs mb-1">Vendedores (separados por coma)</label>
+                        <input type="text" id="config-vendedores" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg uppercase">
+                    </div>
+
+                    <!-- Técnicos de Taller -->
+                    <div>
+                        <label class="block font-semibold text-slate-700 text-xs mb-1">Técnicos de Producción (separados por coma)</label>
+                        <input type="text" id="config-tecnicos" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg uppercase">
+                    </div>
+
+                    <!-- Personal de Despacho -->
+                    <div>
+                        <label class="block font-semibold text-slate-700 text-xs mb-1">Encargados de Despacho (separados por coma)</label>
+                        <input type="text" id="config-despacho" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg uppercase">
+                    </div>
+                    
+                    <button id="btn-guardar-personal" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-xs font-semibold transition">
+                        Guardar Lista de Personal
+                    </button>
+                </div>
+
+                <!-- Sección 3: Respaldo y Reinicio -->
+                <div class="border-t border-slate-200 pt-4 flex items-center justify-between">
+                    <div>
+                        <p class="font-semibold text-slate-800 text-xs">Restaurar Datos de Demostración</p>
+                        <p class="text-[11px] text-slate-500">Recarga las órdenes iniciales del Excel</p>
+                    </div>
+                    <button id="btn-restaurar-datos" class="px-3 py-1.5 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg text-xs font-semibold transition">
+                        Restaurar Iniciales
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL: VISOR DE FOTOS PANTALLA COMPLETA -->
+    <!-- ========================================================================= -->
+    <div id="modal-visor-fotos" class="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-3 hidden">
+        <div class="relative max-w-4xl max-h-full flex flex-col items-center">
+            <button id="btn-cerrar-visor" class="absolute top-2 right-2 text-white bg-white/20 hover:bg-white/40 p-2 rounded-full transition">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+            <img id="img-visor" src="" alt="Foto del trabajo" class="max-h-[85vh] max-w-full rounded-lg object-contain shadow-2xl">
+            <p id="label-visor-titulo" class="text-white text-sm font-semibold mt-2 text-center"></p>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- MODAL: INICIAR SESIÓN (SUPABASE / ID Y CONTRASEÑA) -->
+    <!-- ========================================================================= -->
+    <div id="modal-login" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-sm p-6 text-center fade-in">
+            <div class="w-12 h-12 bg-blue-100 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-xs">
+                <i data-lucide="key-round" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-900 mb-1">Iniciar Sesión</h3>
+            <p class="text-xs text-slate-500 mb-4">Ingresa tu ID y contraseña para registrar o modificar trabajos</p>
+
+            <!-- Banner de error si las credenciales fallan -->
+            <div id="login-error-banner" class="hidden mb-3 p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs font-semibold rounded-lg text-left flex items-center gap-2">
+                <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 text-red-500"></i>
+                <span id="login-error-msg">ID o contraseña incorrectos.</span>
+            </div>
+
+            <form id="form-login" class="space-y-3 text-left">
+                <div>
+                    <label class="block font-semibold text-slate-700 text-xs mb-1">ID de Usuario</label>
+                    <div class="relative">
+                        <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="login-username" required placeholder="Ej. vanesa, karla, jair..." class="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 lowercase focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-semibold text-slate-700 text-xs mb-1">Contraseña</label>
+                    <div class="relative">
+                        <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="password" id="login-password" required placeholder="••••••••" class="w-full pl-9 pr-9 py-2 border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        <button type="button" id="btn-toggle-password" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer">
+                            <i data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" id="btn-submit-login" class="w-full mt-2 py-2.5 bg-blue-600 hover:bg-blue-700 active:scale-98 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/20 transition flex items-center justify-center gap-1.5 cursor-pointer">
+                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                    <span>Ingresar al Sistema</span>
+                </button>
+            </form>
+
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+                <span>Cuentas en Supabase</span>
+                <button type="button" id="btn-cerrar-modal-login" class="text-slate-600 hover:text-slate-800 font-semibold hover:underline cursor-pointer">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts de la Aplicación (Cargado como script tradicional para soporte local file:///) -->
+    <script src="js/app.js"></script>
+</body>
+</html>
